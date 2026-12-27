@@ -1,0 +1,25 @@
+* exec_interop sends one call with the line of the program that made it, and returns the reply's value.
+* It stops the program if the engine replies with an error, or says the scenario is complete.
+* A library passes &LASTLINE and &LASTFILE from the first statement of its function.
+* They name this file when one statement makes a second call, and that call keeps the first call's line.
+        DEFINE('exec_interop(name,line,file,args)reply,status')
+        interop_tab = CHAR(9)
+        OUTPUT(.interop_calls, IO_FINDUNIT(), 'W', HOST(4, 'INTEROP_CALLS'))
+        INPUT(.interop_replies, IO_FINDUNIT(), , HOST(4, 'INTEROP_REPLIES'))
+        interop_calls = 'program_started' interop_tab 0
+        interop_started = interop_replies                               :(exec_interop_end)
+exec_interop
+        interop_line = DIFFER(file, &FILE) line
+        interop_calls = name interop_tab interop_line args
+        reply = interop_replies                                         :F(exec_interop_stop)
+        reply BREAK(interop_tab) . status interop_tab REM . exec_interop  :S(exec_interop_reply)
+        status = reply
+exec_interop_reply
+        IDENT(status, 'ok')                                             :S(RETURN)
+        IDENT(status, 'done')                                           :S(exec_interop_quit)
+exec_interop_stop
+        &CODE = 1
+* CSNOBOL4 runs a program's SETEXIT trap at END too, so the trap is cleared first.
+exec_interop_quit
+        SETEXIT()                                                       :(END)
+exec_interop_end

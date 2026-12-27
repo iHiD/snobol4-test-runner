@@ -1,0 +1,32 @@
+-INCLUDE 'interop.sno'
+* A function that says yes or no succeeds or fails, so a statement that calls it goes on with :S(label) or :F(label).
+
+* Moves the character one cell forward.
+        DEFINE('move()')  :(move_end)
+move  move = exec_interop('move', &LASTLINE, &LASTFILE)  :(RETURN)
+move_end
+
+* Turns the character 90 degrees to its left.
+        DEFINE('turn_left()')  :(turn_left_end)
+turn_left  turn_left = exec_interop('turn_left', &LASTLINE, &LASTFILE)  :(RETURN)
+turn_left_end
+
+* Turns the character 90 degrees to its right.
+        DEFINE('turn_right()')  :(turn_right_end)
+turn_right  turn_right = exec_interop('turn_right', &LASTLINE, &LASTFILE)  :(RETURN)
+turn_right_end
+
+* Says whether the cell ahead of the character is free.
+        DEFINE('can_move()')  :(can_move_end)
+can_move  IDENT(exec_interop('can_move', &LASTLINE, &LASTFILE), 'true')  :S(RETURN)F(FRETURN)
+can_move_end
+
+* Says whether the cell to the character's left is free.
+        DEFINE('can_turn_left()')  :(can_turn_left_end)
+can_turn_left  IDENT(exec_interop('can_turn_left', &LASTLINE, &LASTFILE), 'true')  :S(RETURN)F(FRETURN)
+can_turn_left_end
+
+* Says whether the cell to the character's right is free.
+        DEFINE('can_turn_right()')  :(can_turn_right_end)
+can_turn_right  IDENT(exec_interop('can_turn_right', &LASTLINE, &LASTFILE), 'true')  :S(RETURN)F(FRETURN)
+can_turn_right_end
