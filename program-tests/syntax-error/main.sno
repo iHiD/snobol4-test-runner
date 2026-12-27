@@ -1,0 +1,5 @@
+-INCLUDE 'maze.sno'
+        move()
+        steps = (1 + 2
+        move()
+END

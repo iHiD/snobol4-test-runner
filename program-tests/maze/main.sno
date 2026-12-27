@@ -1,0 +1,13 @@
+-INCLUDE 'maze.sno'
+        DEFINE('walk(steps)')                   :(walk_end)
+walk    steps = GT(steps, 0) steps - 1          :F(RETURN)
+        move()                                  :(walk)
+walk_end
+        move()
+        can_move()                              :F(right)
+        turn_left()                             :(go)
+right   turn_right()
+go      walk(2)
+        OUTPUT = 'finished'
+        &CODE = 3
+END

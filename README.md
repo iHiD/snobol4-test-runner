@@ -81,6 +81,14 @@ There are two scripts you can use to benchmark the test runner:
 These scripts can give a rough estimation of the test runner's performance.
 Bear in mind though that the performance on Exercism's production servers is often lower.
 
+## Run a program
+
+`bin/run-program.sh <program-dir>` runs the `main.sno` in that directory once, with `snobol4 -b main.sno`.
+CSNOBOL4 compiles a program in memory each time it starts, so there is no separate build step.
+The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
+The program's output, error output and exit code are CSNOBOL4's own.
+`bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
+
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
 [exercism]: https://exercism.org
