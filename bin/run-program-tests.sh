@@ -49,6 +49,7 @@ check() {
     while IFS= read -r line <&3; do
         [ "${line}" = "@ended" ] && break
         calls="${calls}${line};"
+        case "${line}" in @*) continue ;; esac
         echo "${1:-ok}" >&4
         [ "$#" -gt 0 ] && shift
     done
@@ -62,7 +63,8 @@ check() {
     rm -r "${pipe_dir}"
 }
 
-started="program_started${tab}0;"
+launched="@launched${tab}tests.results_per_test${tab}programs.stdout;"
+started="${launched}program_started${tab}0;"
 
 check "calls carry their lines and replies reach the program" maze \
     "${started}move${tab}6;can_move${tab}7;turn_left${tab}8;move${tab}4;move${tab}4;" "finished" 3 \
@@ -81,7 +83,7 @@ check "a done reply stops the program with exit code 0" maze \
     "ok" "done"
 
 check "a compile error names its line and the program makes no calls" syntax-error \
-    "" "                move()
+    "${launched}" "                move()
         ^
 main.sno:4: *** Erroneous or missing break character
 
