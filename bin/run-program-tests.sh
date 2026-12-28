@@ -63,15 +63,15 @@ check() {
     rm -r "${pipe_dir}"
 }
 
-launched="@launched${tab}tests.results_per_test${tab}programs.stdout;"
+launched="@launched${tab}tests.results_per_test${tab}programs.stdout${tab}programs.stdout_per_line;"
 started="${launched}program_started${tab}0;"
 
 check "calls carry their lines and replies reach the program" maze \
-    "${started}move${tab}6;can_move${tab}7;turn_left${tab}8;move${tab}4;move${tab}4;" "finished" 3 \
+    "${started}move${tab}6;can_move${tab}7;turn_left${tab}8;move${tab}4;move${tab}4;@stdout_written${tab}11${tab}finished\\n;" "finished" 3 \
     "ok" "ok" "ok${tab}true"
 
 check "a false reply takes the other branch" maze \
-    "${started}move${tab}6;can_move${tab}7;turn_right${tab}9;move${tab}4;move${tab}4;" "finished" 3 \
+    "${started}move${tab}6;can_move${tab}7;turn_right${tab}9;move${tab}4;move${tab}4;@stdout_written${tab}11${tab}finished\\n;" "finished" 3 \
     "ok" "ok" "ok${tab}false"
 
 check "an error reply stops the program with exit code 1" maze \
@@ -88,5 +88,12 @@ check "a compile error names its line and the program makes no calls" syntax-err
 main.sno:4: *** Erroneous or missing break character
 
 ERRORS DETECTED IN SOURCE PROGRAM" 1
+
+check "prints are sent with the line that made them, and still reach stdout" stdout \
+    "${started}@stdout_written${tab}3${tab}hi bo\\n;move${tab}6;@stdout_written${tab}7${tab}a\\tb\\\\\\n;@stdout_written${tab}8${tab}5\\n;@stdout_written${tab}9${tab}TABLE(10,10)\\n;" \
+    "hi bo
+a${tab}b\\
+5
+TABLE(10,10)" 0
 
 exit ${exit_code}

@@ -43,4 +43,5 @@ COPY --from=build /usr/local/lib/snobol4 /usr/local/lib/snobol4
 
 WORKDIR /opt/test-runner
 COPY bin/run.sh bin/run.sno bin/run-program.sh bin/
+COPY program/ program/
 ENTRYPOINT ["/opt/test-runner/bin/run.sh"]

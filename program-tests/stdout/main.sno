@@ -1,0 +1,10 @@
+-INCLUDE 'maze.sno'
+        DEFINE('greet(who)')                    :(greet_end)
+greet   OUTPUT = 'hi ' who                      :(RETURN)
+greet_end
+        greet('bo')
+        move()
+        OUTPUT = 'a' CHAR(9) 'b\'
+        OUTPUT = 2 + 3
+        OUTPUT = TABLE()
+END

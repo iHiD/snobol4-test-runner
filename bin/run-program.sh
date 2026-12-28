@@ -26,11 +26,16 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.stdout_per_line\n' >&9
 fi
+
+program_files=$(cd "$(dirname "$0")/../program" && pwd)
 
 cd "$1" || exit 1
 
 # -b: no startup banner.
+# -L: load the print hook before main.sno. It needs the calls pipe, so it is left out without one.
+stdout=""
+[ -n "${INTEROP_CALLS:-}" ] && stdout="-L ${program_files}/stdout.sno"
 # shellcheck disable=SC2086
-exec ${SNOBOL4:-snobol4} -b main.sno
+exec ${SNOBOL4:-snobol4} -b ${stdout} main.sno

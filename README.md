@@ -89,7 +89,17 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are CSNOBOL4's own.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+### Prints
+
+With `programs.stdout_per_line`, `bin/run-program.sh` loads `program/stdout.sno` with `-L`, so it runs before `main.sno`.
+After each assignment to `OUTPUT`, a `VALUE` trace sends the text as `@stdout_written`, with the line of the statement that made it.
+
+- A print inside a function has the line of its own statement.
+  A print from another file, such as the world's library, has no line.
+- The print still reaches stdout, and the caller removes the text that an event has already sent.
+- Writes through `TERMINAL`, or through a variable that the program attaches with `OUTPUT()`, send no event, and reach stdout or stderr as before.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
