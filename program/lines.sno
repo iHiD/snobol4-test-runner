@@ -1,0 +1,128 @@
+* Sends each line of main.sno as it runs, and each value that a line gives a variable.
+* bin/run-program.sh loads this file with -L, so it runs before the program and needs no change to main.sno.
+*
+* SNOBOL4 is dynamically scoped: a function's parameters and locals hide the program's variables of the same
+* names while it runs. So every name in this file starts with WL., which a program won't use.
+        WL.MAIN = 'main.sno'
+        WL.LIMIT = 10000
+        WL.COUNT = 0
+        WL.TAB = CHAR(9)
+        WL.PEND =
+        WL.FUNCS = TABLE()
+        WL.SPELT = TABLE()
+        WL.ESCAPES = TABLE()
+        WL.ESCAPES<'\'> = '\\'
+        WL.ESCAPES<CHAR(9)> = '\t'
+        WL.ESCAPES<CHAR(10)> = '\n'
+        WL.ESCAPES<CHAR(13)> = '\r'
+        WL.SPECIAL = '\' CHAR(9) CHAR(10) CHAR(13)
+        WL.IDCHARS = &UCASE &LCASE '0123456789_.'
+* These names are I/O or the world's: an assignment to them is a print or a call, and no variable changes.
+        WL.SKIP = TABLE()
+        WL.SKIP<'OUTPUT'> = 1
+        WL.SKIP<'INPUT'> = 1
+        WL.SKIP<'TERMINAL'> = 1
+        OUTPUT(.WL.OUT, IO_FINDUNIT(), 'W', HOST(4, 'INTEROP_CALLS'))
+        DEFINE('WL.ESC(WL.S)WL.H,WL.C')
+        DEFINE('WL.FMT(WL.V)')
+        DEFINE('WL.NAME(WL.K)')
+        DEFINE('WL.ST()WL.F,WL.L,WL.I,WL.A')
+        DEFINE('WL.VAL(WL.VN,WL.VT)WL.F,WL.L')
+        DEFINE('WL.CALL(WL.CN,WL.CT)')
+        DEFINE('WL.DEF(WL.P,WL.E)WL.FN')
+
+* A program's DEFINE goes through WL.DEF, which also traces the calls of each function main.sno defines.
+        OPSYN('WL.DEFINE', 'DEFINE')
+        WL.DEFINE('DEFINE(WL.P,WL.E)', 'WL.DEF')
+
+* SNOBOL4 can't list a program's variables, so every name in main.sno outside a string or a comment is traced.
+* A trace on a name that is never assigned costs nothing.
+        WL.UNIT = IO_FINDUNIT()
+        INPUT(.WL.SRC, WL.UNIT, , WL.MAIN)                     :F(WL.READ_END)
+WL.READ WL.LINE = WL.SRC                                       :F(WL.READ_END)
+        WL.LINE POS(0) ANY('*-#|')                             :S(WL.READ)
+WL.STR  WL.LINE (ANY("'" '"') $ WL.Q) BREAK(*WL.Q) LEN(1) =    :S(WL.STR)
+WL.WORD WL.LINE BREAK(&UCASE &LCASE) . WL.PRE SPAN(WL.IDCHARS) . WL.N = :F(WL.READ)
+* After & the word is a keyword, and its name is no variable.
+        WL.PRE RTAB(1) '&'                                     :S(WL.WORD)
+        WL.KEY = REPLACE(WL.N, &LCASE, &UCASE)
+        IDENT(WL.SPELT<WL.KEY>)                                :F(WL.WORD)
+        WL.SPELT<WL.KEY> = WL.N                                :(WL.WORD)
+WL.READ_END
+        ENDFILE(WL.UNIT)
+        WL.NAMES = CONVERT(WL.SPELT, 'ARRAY')                  :F(WL.TRACED)
+        WL.I = 0
+WL.TRACE
+        WL.I = WL.I + 1
+        WL.N = WL.NAMES<WL.I, 1>                               :F(WL.TRACED)
+        DIFFER(WL.SKIP<WL.N>)                                  :S(WL.TRACE)
+        TRACE(WL.N, 'VALUE', , 'WL.VAL')                       :(WL.TRACE)
+WL.TRACED
+
+        &TRACE = 1000000000
+        TRACE('STCOUNT', 'KEYWORD', , 'WL.ST')
+* The STCOUNT trace only fires while there is a statement limit.
+        &STLIMIT = 1000000000                                  :(WL.END)
+
+* Escapes a backslash, a tab, a new line and a carriage return, as the pipe needs.
+WL.ESC  WL.ESC =
+WL.ESC1 WL.S POS(0) BREAK(WL.SPECIAL) . WL.H LEN(1) . WL.C =   :F(WL.ESC2)
+        WL.ESC = WL.ESC WL.H WL.ESCAPES<WL.C>                  :(WL.ESC1)
+WL.ESC2 WL.ESC = WL.ESC WL.S                                   :(RETURN)
+
+* A string is shown in quotes, as a program would write it, so '5' and 5 look different.
+* A table, an array or a pattern can't be converted to a string, so its type is shown, such as TABLE.
+WL.FMT  IDENT(DATATYPE(WL.V), 'STRING')                        :F(WL.FMT1)
+        WL.V "'"                                               :S(WL.FMT2)
+        WL.FMT = "'" WL.V "'"                                  :(RETURN)
+WL.FMT2 WL.FMT = '"' WL.V '"'                                  :(RETURN)
+WL.FMT1 WL.FMT = CONVERT(WL.V, 'STRING')                       :S(RETURN)
+        WL.FMT = DATATYPE(WL.V)                                :(RETURN)
+
+* Runs before each statement. Each statement here changes &LASTLINE and &LASTFILE, so the first reads both.
+* &LASTFILE has to be copied with SUBSTR before it compares equal to a string.
+WL.ST   (WL.F = &LASTFILE) (WL.L = &LASTLINE)
+        IDENT(SUBSTR(WL.F, 1), WL.MAIN)                        :F(RETURN)
+        WL.COUNT = WL.COUNT + 1
+        GT(WL.COUNT, WL.LIMIT)                                 :S(WL.STOP)
+        WL.OUT = '@line_started' WL.TAB WL.L
+* The first line of a function that has just been called gets its parameters.
+        IDENT(WL.PEND)                                         :S(RETURN)
+        WL.I = 0
+WL.ST1  WL.I = WL.I + 1
+        WL.A = ARG(WL.PEND, WL.I)                              :F(WL.ST2)
+        WL.OUT = '@variable_changed' WL.TAB WL.L WL.TAB WL.NAME(WL.A) WL.TAB WL.ESC(WL.FMT($WL.A)) :(WL.ST1)
+WL.ST2  WL.PEND =                                              :(RETURN)
+
+* After the limit, the tracer sends one last event and stops all its traces, so the rest of the program runs at full speed.
+WL.STOP WL.OUT = '@lines_stopped' WL.TAB WL.L
+        STOPTR('STCOUNT', 'KEYWORD')
+        WL.I = 0
+WL.STOP1
+        WL.I = WL.I + 1
+        WL.N = WL.NAMES<WL.I, 1>                               :F(RETURN)
+        DIFFER(WL.SKIP<WL.N>)                                  :S(WL.STOP1)
+        STOPTR(WL.N, 'VALUE')                                  :(WL.STOP1)
+
+* Runs after each assignment to a traced name. Its first statement names the statement that made the assignment,
+* which is the calling line again once a function has returned, as in y = double(x).
+* An assignment to a function's own name sets the value it returns, so it is left out.
+WL.VAL  (WL.F = &LASTFILE) (WL.L = &LASTLINE)
+        IDENT(SUBSTR(WL.F, 1), WL.MAIN)                        :F(RETURN)
+        DIFFER(WL.FUNCS<WL.VN>)                                :S(RETURN)
+        WL.OUT = '@variable_changed' WL.TAB WL.L WL.TAB WL.NAME(WL.VN) WL.TAB WL.ESC(WL.FMT($WL.VN)) :(RETURN)
+
+WL.CALL WL.PEND = WL.CN                                        :(RETURN)
+
+* Names arrive in upper case, so each is sent as main.sno first spells it.
+WL.NAME WL.NAME = DIFFER(WL.SPELT<WL.K>) WL.SPELT<WL.K>        :S(RETURN)
+        WL.NAME = WL.K                                         :(RETURN)
+
+WL.DEF  (WL.F = &LASTFILE) (WL.L = &LASTLINE)
+        WL.DEFINE(WL.P, WL.E)                                  :F(FRETURN)
+        IDENT(SUBSTR(WL.F, 1), WL.MAIN)                        :F(RETURN)
+        WL.P BREAK('(') . WL.FN
+        WL.FN = REPLACE(WL.FN, &LCASE, &UCASE)
+        WL.FUNCS<WL.FN> = 1
+        TRACE(WL.FN, 'CALL', , 'WL.CALL')                      :(RETURN)
+WL.END

@@ -89,7 +89,28 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are CSNOBOL4's own.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+### Lines
+
+With `programs.executed_lines`, `bin/run-program.sh` loads `program/lines.sno` with `-L`, so it runs before `main.sno`.
+It uses SNOBOL4's own `TRACE` function, and `main.sno` is run unchanged.
+
+- Before each statement of `main.sno`, the tracer sends `@line_started` with the statement's line.
+  A statement written over several lines is sent with its first line, and two statements on one line send that line twice.
+  The world's library and the interop layer are in other files, so their statements send nothing.
+- SNOBOL4 can't list a program's variables, so the tracer reads `main.sno` and traces every name in it outside strings and comments.
+  After each assignment to one of them, it sends `@variable_changed` with the line that made it, such as `y = double(3)` once `double` has returned.
+  Names are sent as `main.sno` first spells them, because CSNOBOL4 folds them to upper case.
+  A string is shown in quotes, a number as it is, and a table, an array or a pattern by its type, such as `TABLE(10,10)`.
+- `program/lines.sno` replaces `DEFINE`, so it can trace the calls of each function that `main.sno` defines.
+  A function's parameters are sent with its first line.
+  An assignment to a function's own name sets the value it returns, so it sends nothing.
+- After 10,000 lines the tracer sends `@lines_stopped` and stops all its traces.
+- Assignments to a table or an array element (`t<'a'> = 5`) and to names built while the program runs (`$('x' i) = 1`) send nothing.
+  A program that calls `STOPTR`, sets `&TRACE` or `&STLIMIT`, or redefines `DEFINE` can stop the events.
+- The tracer writes its events to its own I/O unit on the calls pipe, opened with the `W` option, so each event and each call reaches the pipe as it is made.
+- On an Apple Silicon Mac, 10,000 traced lines that each set a variable take about 0.2 seconds.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests

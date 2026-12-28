@@ -1,0 +1,10 @@
+-INCLUDE 'maze.sno'
+        DEFINE('double(n)')                     :(double_end)
+double  double = n * 2                          :(RETURN)
+double_end
+        Word = 'it' "'" 's'
+        y = double(3)
+        move() turn_left()
+        ('a b' CHAR(9) 'c\') BREAK(' ') . first REM . rest
+        t = TABLE()
+END
