@@ -63,23 +63,25 @@ check() {
     rm -r "${pipe_dir}"
 }
 
-launched="@launched${tab}tests.results_per_test${tab}programs.stdout;"
+launched="@launched${tab}tests.results_per_test${tab}programs.stdout${tab}programs.executed_lines;"
 started="${launched}program_started${tab}0;"
+lines="@line_started${tab}"
+changed="@variable_changed${tab}"
 
 check "calls carry their lines and replies reach the program" maze \
-    "${started}move${tab}6;can_move${tab}7;turn_left${tab}8;move${tab}4;move${tab}4;" "finished" 3 \
+    "${started}${lines}2;${lines}6;move${tab}6;${lines}7;can_move${tab}7;${lines}8;turn_left${tab}8;${lines}10;${lines}3;${changed}3${tab}steps${tab}2;${changed}3${tab}steps${tab}1;${lines}4;move${tab}4;${lines}3;${changed}3${tab}steps${tab}0;${lines}4;move${tab}4;${lines}3;${lines}11;${lines}12;" "finished" 3 \
     "ok" "ok" "ok${tab}true"
 
 check "a false reply takes the other branch" maze \
-    "${started}move${tab}6;can_move${tab}7;turn_right${tab}9;move${tab}4;move${tab}4;" "finished" 3 \
+    "${started}${lines}2;${lines}6;move${tab}6;${lines}7;can_move${tab}7;${lines}9;turn_right${tab}9;${lines}10;${lines}3;${changed}3${tab}steps${tab}2;${changed}3${tab}steps${tab}1;${lines}4;move${tab}4;${lines}3;${changed}3${tab}steps${tab}0;${lines}4;move${tab}4;${lines}3;${lines}11;${lines}12;" "finished" 3 \
     "ok" "ok" "ok${tab}false"
 
 check "an error reply stops the program with exit code 1" maze \
-    "${started}move${tab}6;" "" 1 \
+    "${started}${lines}2;${lines}6;move${tab}6;" "" 1 \
     "ok" "error${tab}You walked into a wall"
 
 check "a done reply stops the program with exit code 0" maze \
-    "${started}move${tab}6;" "" 0 \
+    "${started}${lines}2;${lines}6;move${tab}6;" "" 0 \
     "ok" "done"
 
 check "a compile error names its line and the program makes no calls" syntax-error \
@@ -88,5 +90,8 @@ check "a compile error names its line and the program makes no calls" syntax-err
 main.sno:4: *** Erroneous or missing break character
 
 ERRORS DETECTED IN SOURCE PROGRAM" 1
+
+check "lines send the values they set, and a function's parameters come with its first line" lines \
+    "${started}${lines}2;${lines}5;${changed}5${tab}Word${tab}\"it's\";${lines}6;${lines}3;${changed}3${tab}n${tab}3;${changed}6${tab}y${tab}6;${lines}7;move${tab}7;turn_left${tab}7;${lines}8;${changed}8${tab}first${tab}'a';${changed}8${tab}rest${tab}' b\\tc\\\\';${lines}9;${changed}9${tab}t${tab}TABLE(10,10);" "" 0
 
 exit ${exit_code}
