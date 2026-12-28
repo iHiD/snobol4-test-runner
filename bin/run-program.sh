@@ -26,11 +26,27 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
+
+program_files=$(cd "$(dirname "$0")/../program" && pwd)
 
 cd "$1" || exit 1
 
 # -b: no startup banner.
+# -n: compile only. If main.sno doesn't compile, program/check.sno sends its first compile error.
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    # shellcheck disable=SC2086
+    if ! native=$(${SNOBOL4:-snobol4} -b -n main.sno 2>&1 > /dev/null); then
+        # shellcheck disable=SC2086
+        WORLDS_NATIVE="${native}" ${SNOBOL4:-snobol4} -b "${program_files}/check.sno" >&9
+        printf '%s\n\n' "${native}" >&2
+        exit 1
+    fi
+fi
+
+# -L: load the error handler before main.sno. It needs the calls pipe, so it is left out without one.
+errors=""
+[ -n "${INTEROP_CALLS:-}" ] && errors="-L ${program_files}/errors.sno"
 # shellcheck disable=SC2086
-exec ${SNOBOL4:-snobol4} -b main.sno
+exec ${SNOBOL4:-snobol4} -b ${errors} main.sno

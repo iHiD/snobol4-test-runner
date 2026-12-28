@@ -63,7 +63,7 @@ check() {
     rm -r "${pipe_dir}"
 }
 
-launched="@launched${tab}tests.results_per_test${tab}programs.stdout;"
+launched="@launched${tab}tests.results_per_test${tab}programs.stdout${tab}programs.structured_errors;"
 started="${launched}program_started${tab}0;"
 
 check "calls carry their lines and replies reach the program" maze \
@@ -82,11 +82,25 @@ check "a done reply stops the program with exit code 0" maze \
     "${started}move${tab}6;" "" 0 \
     "ok" "done"
 
-check "a compile error names its line and the program makes no calls" syntax-error \
-    "${launched}" "                move()
+check "a syntax error is sent on its own line, and the program makes no calls" syntax-error \
+    "${launched}@error_raised${tab}syntax${tab}3${tab}${tab}Erroneous or missing break character${tab}file${tab}main.sno;" \
+    "                move()
         ^
 main.sno:4: *** Erroneous or missing break character
 
 ERRORS DETECTED IN SOURCE PROGRAM" 1
+
+check "a label defined twice is a compile error with its column" label-twice \
+    "${launched}@error_raised${tab}compile${tab}3${tab}${tab}Previously defined label${tab}file${tab}main.sno${tab}start_column${tab}5;" \
+    "        step    move()
+            ^
+main.sno:3: *** Previously defined label
+
+ERRORS DETECTED IN SOURCE PROGRAM" 1
+
+check "a runtime error is sent with a frame for each function that was running" runtime-error \
+    "${started}move${tab}8;@error_raised${tab}runtime${tab}6${tab}Error 1${tab}Illegal data type${tab}file${tab}main.sno;@error_frame_added${tab}6${tab}main.sno${tab}Total;@error_frame_added${tab}10${tab}main.sno${tab};" \
+    "main.sno:6: Error 1 in statement 113 at level 1
+Illegal data type" 1
 
 exit ${exit_code}

@@ -1,0 +1,84 @@
+* Prints the first compile error of main.sno as one @error_raised line.
+* bin/run-program.sh runs it when main.sno doesn't compile, with CSNOBOL4's own messages in WORLDS_NATIVE.
+*
+* CSNOBOL4 reads the next line before it ends a statement, to see whether that line continues it.
+* So it reports a mistake at the end of a statement, such as a missing ), on the line after it.
+* This file compiles each statement of main.sno on its own with CODE(), which gives the statement's own line.
+* Its message and column come from CSNOBOL4's first message, if that message is about the same mistake.
+        &ERRLIMIT = 1000000
+        &ANCHOR = 0
+        tab = CHAR(9)
+        nl = CHAR(10)
+        digits = '0123456789'
+        DEFINE('check()')
+        DEFINE('esc(s)h,c')
+        escapes = TABLE()
+        escapes<'\'> = '\\'
+        escapes<CHAR(9)> = '\t'
+        escapes<CHAR(10)> = '\n'
+        escapes<CHAR(13)> = '\r'
+        special = '\' CHAR(9) CHAR(10) CHAR(13)
+
+* CSNOBOL4's message is the statement, a line with a caret under the mistake, then "main.sno:4: *** <message>".
+* The statement is printed after 8 spaces.
+        native = HOST(4, 'WORLDS_NATIVE') nl
+        above =
+native_line
+        native BREAK(nl) . text nl =                            :F(native_end)
+        text POS(0) BREAK(':') . native_file ':' SPAN(digits) . native_line ': *** ' REM . native_message :S(native_end)
+        above = text                                            :(native_line)
+native_end
+        above BREAK('^') . before '^'                           :F(statements)
+        native_column = GT(SIZE(before), 7) SIZE(before) - 7
+
+* Each statement is compiled on its own. A line that starts with + or . continues the statement above.
+* The label is dropped, so that CODE() doesn't define it twice.
+statements
+        INPUT(.src, IO_FINDUNIT(), , 'main.sno')                :F(report)
+        n = 0
+        stmt =
+read    l = src                                                 :F(last)
+        n = n + 1
+        l POS(0) ANY('+.') REM . rest                           :S(cont)
+        l POS(0) ANY('*-#|')                                    :S(read)
+        check()                                                 :S(report)
+        l POS(0) 'END' (SPAN(' ' tab) | RPOS(0))                :S(report)
+        stmt_line = n
+        end_line = n
+        l POS(0) BREAK(' ' tab) =
+        stmt = l                                                :(read)
+cont    stmt = stmt ' ' rest
+        end_line = n                                            :(read)
+last    check()
+
+* A mistake that each statement on its own shows is a syntax error. One that only the whole file shows,
+* such as a label defined twice, is a compile error, on the line CSNOBOL4 gives.
+report  IDENT(found)                                            :S(report_native)
+        message = IDENT(native_message) found_message           :S(report_syntax)
+        IDENT(native_message, found_message)                    :F(report_native)
+        message = native_message
+report_syntax
+        OUTPUT = '@error_raised' tab 'syntax' tab found_line tab tab esc(message)
++               tab 'file' tab 'main.sno'
++               (IDENT(native_file, 'main.sno') EQ(native_line, found_line) DIFFER(native_column) tab 'start_column' tab native_column, '')
++               (GT(found_end_line, found_line) tab 'end_line' tab found_end_line, '')  :(END)
+report_native
+        OUTPUT = '@error_raised' tab 'compile' tab native_line tab tab esc(native_message)
++               tab 'file' tab (DIFFER(native_file) native_file, 'main.sno')
++               (DIFFER(native_column) tab 'start_column' tab native_column, '')  :(END)
+
+* Succeeds once it has found a statement that doesn't compile.
+check   IDENT(TRIM(stmt))                                       :S(check_ok)
+        CODE(' ' stmt)                                          :S(check_ok)
+        found = 1
+        found_line = stmt_line
+        found_end_line = end_line
+        found_message = &ERRTEXT                                :(RETURN)
+check_ok
+        stmt =                                                  :(FRETURN)
+
+esc     esc =
+esc1    s POS(0) BREAK(special) . h LEN(1) . c =                :F(esc2)
+        esc = esc h escapes<c>                                  :(esc1)
+esc2    esc = esc s                                             :(RETURN)
+END

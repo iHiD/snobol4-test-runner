@@ -89,7 +89,31 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are CSNOBOL4's own.
 `bin/run-program-tests.sh` tests the script with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors
+
+With `programs.structured_errors`, the error that stops a program reaches the caller as `@error_raised`, and a runtime error also as `@error_frame_added`.
+CSNOBOL4's own message still goes to stderr, and the exit code is 1, as before.
+
+- CSNOBOL4 compiles the whole file before it runs any of it, so `bin/run-program.sh` first compiles `main.sno` with `snobol4 -n`, which doesn't run it.
+  If that fails, `program/check.sno` sends the first error, CSNOBOL4's message goes to stderr, and the program doesn't start.
+- CSNOBOL4 reads the next line before it ends a statement, to see whether that line continues it.
+  So it reports a mistake at the end of a statement, such as a missing `)`, on the line after it.
+  `program/check.sno` compiles each statement on its own with `CODE()`, and sends the line where the statement starts.
+  A mistake that a statement on its own shows is of the kind `syntax`, with `end_line` when the statement goes on over several lines.
+  A mistake that only the whole file shows, such as a label defined twice, is of the kind `compile`, on the line CSNOBOL4 gives.
+  Each has CSNOBOL4's message, and `start_column` where CSNOBOL4's caret is on the same line.
+- `bin/run-program.sh` loads `program/errors.sno` with `-L`, so it runs before `main.sno`.
+  It catches a runtime error with `SETEXIT`, sends it, and passes it back to CSNOBOL4, which prints its message and ends the program.
+  Its type is CSNOBOL4's number, such as `Error 1`, and its message is CSNOBOL4's, such as `Illegal data type`.
+  CSNOBOL4's message counts the handler's own statements, so its statement number is higher than it would be without the handler.
+- `program/errors.sno` replaces `DEFINE`, so it can trace the calls and returns of every function, and the error has one frame for each function that was running, innermost first.
+  The last frame is the line of `main.sno` that made the outermost call, with no function.
+  An error inside the world's library is sent on the line of `main.sno` that led to it.
+- CSNOBOL4 can't catch a stack overflow, so it reaches the caller only as CSNOBOL4's message.
+  That message can name `program/errors.sno`, if the overflow happens while it traces a call.
+- A program that calls `SETEXIT` or redefines `DEFINE` replaces the handler.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
