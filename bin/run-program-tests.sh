@@ -100,7 +100,7 @@ ERRORS DETECTED IN SOURCE PROGRAM" 1
 
 check "a runtime error is sent with a frame for each function that was running" runtime-error \
     "${started}move${tab}8;@error_raised${tab}runtime${tab}6${tab}Error 1${tab}Illegal data type${tab}file${tab}main.sno;@error_frame_added${tab}6${tab}main.sno${tab}Total;@error_frame_added${tab}10${tab}main.sno${tab};" \
-    "main.sno:6: Error 1 in statement 47 at level 1
+    "main.sno:6: Error 1 in statement 113 at level 1
 Illegal data type" 1
 
 exit ${exit_code}

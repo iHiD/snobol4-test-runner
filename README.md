@@ -107,6 +107,7 @@ CSNOBOL4's own message still goes to stderr, and the exit code is 1, as before.
 - `bin/run-program.sh` loads `program/errors.sno` with `-L`, so it runs before `main.sno`.
   It catches a runtime error with `SETEXIT`, sends it, and passes it back to CSNOBOL4, which prints its message and ends the program.
   Its type is CSNOBOL4's number, such as `Error 1`, and its message is CSNOBOL4's, such as `Illegal data type`.
+  CSNOBOL4's message counts the handler's own statements, so its statement number is higher than it would be without the handler.
 - `program/errors.sno` replaces `DEFINE`, so it can trace the calls and returns of every function, and the error has one frame for each function that was running, innermost first.
   The last frame is the line of `main.sno` that made the outermost call, with no function.
   An error inside the world's library is sent on the line of `main.sno` that led to it.
