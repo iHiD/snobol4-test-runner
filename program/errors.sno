@@ -1,0 +1,82 @@
+* Sends the runtime error that stops a program as @error_raised, with one @error_frame_added for each function
+* that was running. bin/run-program.sh loads this file with -L, so it runs before the program.
+* CSNOBOL4 then prints its own message and ends the program, as it would without this file.
+*
+* SNOBOL4 is dynamically scoped: a function's parameters and locals hide the program's variables of the same
+* names while it runs. So every name in this file starts with WE., which a program won't use.
+        WE.MAIN = 'main.sno'
+        WE.TAB = CHAR(9)
+        WE.NL = CHAR(10)
+* Each running function is one line of WE.STACK, innermost first: its name, then the line and the file that called it.
+        WE.STACK =
+        WE.NAMES = TABLE()
+        WE.ESCAPES = TABLE()
+        WE.ESCAPES<'\'> = '\\'
+        WE.ESCAPES<CHAR(9)> = '\t'
+        WE.ESCAPES<CHAR(10)> = '\n'
+        WE.ESCAPES<CHAR(13)> = '\r'
+        WE.SPECIAL = '\' CHAR(9) CHAR(10) CHAR(13)
+        OUTPUT(.WE.OUT, IO_FINDUNIT(), 'W', HOST(4, 'INTEROP_CALLS'))
+        DEFINE('WE.ESC(WE.S)WE.H,WE.C')
+        DEFINE('WE.CALL(WE.CN,WE.CT)WE.F,WE.L')
+        DEFINE('WE.RET(WE.RN,WE.RT)')
+        DEFINE('WE.DEF(WE.P,WE.E)WE.FN')
+
+* Every DEFINE goes through WE.DEF, which traces the calls and returns of the function it defines,
+* and keeps the name as DEFINE spells it, because CSNOBOL4 folds names to upper case.
+        OPSYN('WE.DEFINE', 'DEFINE')
+        WE.DEFINE('DEFINE(WE.P,WE.E)', 'WE.DEF')
+
+        &TRACE = 1000000000
+        &ERRLIMIT = 1
+        &FATALLIMIT = 1
+        SETEXIT(.WE.ERR)                                       :(WE.END)
+
+* Escapes a backslash, a tab, a new line and a carriage return, as the pipe needs.
+WE.ESC  WE.ESC =
+WE.ESC1 WE.S POS(0) BREAK(WE.SPECIAL) . WE.H LEN(1) . WE.C =   :F(WE.ESC2)
+        WE.ESC = WE.ESC WE.H WE.ESCAPES<WE.C>                  :(WE.ESC1)
+WE.ESC2 WE.ESC = WE.ESC WE.S                                   :(RETURN)
+
+* In a trace function's first statement, &LASTLINE and &LASTFILE name the statement that made the call.
+* &LASTFILE has to be copied with SUBSTR before it compares equal to a string.
+WE.CALL (WE.F = &LASTFILE) (WE.L = &LASTLINE)
+        WE.STACK = WE.NAMES<WE.CN> WE.TAB WE.L WE.TAB SUBSTR(WE.F, 1) WE.NL WE.STACK :(RETURN)
+
+WE.RET  WE.STACK BREAK(WE.NL) LEN(1) =                         :(RETURN)
+
+WE.DEF  WE.DEFINE(WE.P, WE.E)                                  :F(FRETURN)
+        WE.P BREAK('(') . WE.FN
+        WE.NAMES<REPLACE(WE.FN, &LCASE, &UCASE)> = WE.FN
+        WE.FN = REPLACE(WE.FN, &LCASE, &UCASE)
+        TRACE(WE.FN, 'CALL', , 'WE.CALL')
+        TRACE(WE.FN, 'RETURN', , 'WE.RET')                     :(RETURN)
+
+* SETEXIT branches here: this is no function call. Its first statement reads the error, because each statement
+* here changes &LASTLINE and &LASTFILE.
+* CSNOBOL4 also branches here when the program reaches END, with &ERRTYPE 0, and the program then ends as usual.
+WE.ERR  (WE.ET = &ERRTYPE) (WE.EX = &ERRTEXT) (WE.EL = &LASTLINE) (WE.EF = &LASTFILE)
+        EQ(WE.ET, 0)                                           :S(WE.ENDED)
+        WE.EF = SUBSTR(WE.EF, 1)
+* An error inside the world's library or another file is sent on the line of main.sno that led to it.
+        WE.LINE = IDENT(WE.EF, WE.MAIN) WE.EL                  :S(WE.ERR1)
+        WE.S = WE.STACK
+WE.CALLER
+        WE.S BREAK(WE.TAB) WE.TAB BREAK(WE.TAB) . WE.CL WE.TAB BREAK(WE.NL) . WE.CF WE.NL = :F(WE.ERR1)
+        WE.LINE = IDENT(WE.CF, WE.MAIN) WE.CL                  :F(WE.CALLER)
+WE.ERR1 WE.OUT = '@error_raised' WE.TAB 'runtime' WE.TAB WE.LINE WE.TAB 'Error ' WE.ET WE.TAB WE.ESC(WE.EX)
++               WE.TAB 'file' WE.TAB WE.MAIN
+* The frames go from the failing statement out to the program's top level, which has no function.
+        WE.S = WE.STACK
+        WE.FL = WE.EL
+        WE.FF = WE.EF
+WE.FRAME
+        WE.S BREAK(WE.TAB) . WE.FN WE.TAB BREAK(WE.TAB) . WE.CL WE.TAB BREAK(WE.NL) . WE.CF WE.NL = :F(WE.TOP)
+        WE.OUT = '@error_frame_added' WE.TAB WE.FL WE.TAB WE.FF WE.TAB WE.FN
+        WE.FL = WE.CL
+        WE.FF = WE.CF                                          :(WE.FRAME)
+WE.TOP  WE.OUT = '@error_frame_added' WE.TAB WE.FL WE.TAB WE.FF WE.TAB
+        SETEXIT()                                              :(ABORT)
+WE.ENDED
+        SETEXIT()                                              :(END)
+WE.END

@@ -1,0 +1,12 @@
+-INCLUDE 'maze.sno'
+        DEFINE('half(n)')                       :(half_end)
+half    half = n / 2                            :(RETURN)
+half_end
+        DEFINE('Total(list)')                   :(total_end)
+Total   Total = half(list) + 'abc'              :(RETURN)
+total_end
+        move()
+        x = half(10)
+        y = Total(4)
+        OUTPUT = 'unreached'
+END
