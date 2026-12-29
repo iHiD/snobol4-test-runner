@@ -20,7 +20,7 @@
         DEFINE('WE.ESC(WE.S)WE.H,WE.C')
         DEFINE('WE.CALL(WE.CN,WE.CT)WE.F,WE.L')
         DEFINE('WE.RET(WE.RN,WE.RT)')
-        DEFINE('WE.DEF(WE.P,WE.E)WE.FN')
+        DEFINE('WE.DEF(WE.P,WE.E)WE.FN,WE.F')
 
 * Every DEFINE goes through WE.DEF, which traces the calls and returns of the function it defines,
 * and keeps the name as DEFINE spells it, because CSNOBOL4 folds names to upper case.
@@ -40,15 +40,21 @@ WE.ESC2 WE.ESC = WE.ESC WE.S                                   :(RETURN)
 
 * In a trace function's first statement, &LASTLINE and &LASTFILE name the statement that made the call.
 * &LASTFILE has to be copied with SUBSTR before it compares equal to a string.
+* This trace replaces the line tracer's trace of the same call, so it passes on each call of a function in main.sno.
 WE.CALL (WE.F = &LASTFILE) (WE.L = &LASTLINE)
+        WL.PEND = DIFFER(WL.FUNCS<WE.CN>) WE.CN
         WE.STACK = WE.NAMES<WE.CN> WE.TAB WE.L WE.TAB SUBSTR(WE.F, 1) WE.NL WE.STACK :(RETURN)
 
 WE.RET  WE.STACK BREAK(WE.NL) LEN(1) =                         :(RETURN)
 
-WE.DEF  WE.DEFINE(WE.P, WE.E)                                  :F(FRETURN)
+* The line tracer's own DEFINE runs inside this one, so it would see this file as the caller.
+* So this one tells the line tracer which functions main.sno defines.
+WE.DEF  WE.F = &LASTFILE
+        WE.DEFINE(WE.P, WE.E)                                  :F(FRETURN)
         WE.P BREAK('(') . WE.FN
         WE.NAMES<REPLACE(WE.FN, &LCASE, &UCASE)> = WE.FN
         WE.FN = REPLACE(WE.FN, &LCASE, &UCASE)
+        WL.FUNCS<WE.FN> = IDENT(SUBSTR(WE.F, 1), WE.MAIN) 1
         TRACE(WE.FN, 'CALL', , 'WE.CALL')
         TRACE(WE.FN, 'RETURN', , 'WE.RET')                     :(RETURN)
 

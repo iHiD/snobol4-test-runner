@@ -1,0 +1,40 @@
+* Sends each print to OUTPUT as @stdout_written, with the line of main.sno that made it.
+* bin/run-program.sh loads this file with -L, so it runs before the program and needs no change to main.sno.
+* The print still reaches stdout, and the caller removes the text that an event has already sent.
+*
+* SNOBOL4 is dynamically scoped: a function's parameters and locals hide the program's variables of the same
+* names while it runs. So every name in this file starts with WS., which a program won't use.
+        WS.MAIN = 'main.sno'
+        WS.TAB = CHAR(9)
+        WS.ESCAPES = TABLE()
+        WS.ESCAPES<'\'> = '\\'
+        WS.ESCAPES<CHAR(9)> = '\t'
+        WS.ESCAPES<CHAR(10)> = '\n'
+        WS.ESCAPES<CHAR(13)> = '\r'
+        WS.SPECIAL = '\' CHAR(9) CHAR(10) CHAR(13)
+        OUTPUT(.WS.OUT, IO_FINDUNIT(), 'W', HOST(4, 'INTEROP_CALLS'))
+        DEFINE('WS.ESC(WS.S)WS.H,WS.C')
+        DEFINE('WS.PRINT(WS.N,WS.T)WS.F,WS.L,WS.V')
+        &TRACE = 1000000000
+        TRACE('OUTPUT', 'VALUE', , 'WS.PRINT')                 :(WS.END)
+
+* Escapes a backslash, a tab, a new line and a carriage return, as the pipe needs.
+WS.ESC  WS.ESC =
+WS.ESC1 WS.S POS(0) BREAK(WS.SPECIAL) . WS.H LEN(1) . WS.C =   :F(WS.ESC2)
+        WS.ESC = WS.ESC WS.H WS.ESCAPES<WS.C>                  :(WS.ESC1)
+WS.ESC2 WS.ESC = WS.ESC WS.S                                   :(RETURN)
+
+* Runs after each assignment to OUTPUT. Its first statement names the statement that made the assignment,
+* because each later statement changes &LASTLINE and &LASTFILE.
+* &LASTFILE has to be copied with SUBSTR before it compares equal to a string.
+* A print from another file, such as the world's library, has no line.
+WS.PRINT
+        (WS.F = &LASTFILE) (WS.L = &LASTLINE)
+        WS.L = IDENT(SUBSTR(WS.F, 1), WS.MAIN) WS.L            :S(WS.TEXT)
+        WS.L =
+* A table, an array or a pattern can't be converted to a string, and CSNOBOL4 prints its type.
+WS.TEXT WS.V = OUTPUT
+        WS.V = CONVERT(WS.V, 'STRING')                         :S(WS.SEND)
+        WS.V = DATATYPE(WS.V)
+WS.SEND WS.OUT = '@stdout_written' WS.TAB WS.L WS.TAB WS.ESC(WS.V CHAR(10)) :(RETURN)
+WS.END
